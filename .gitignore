@@ -1,0 +1,52 @@
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# MLflow local tracking
+mlruns/
+mlflow.db
+mlflow.db-shm
+mlflow.db-wal
+
+# DVC cache and temporary files
+.dvc/cache/
+.dvc/tmp/
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+
+# Python build files
+build/
+dist/
+*.egg-info/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
