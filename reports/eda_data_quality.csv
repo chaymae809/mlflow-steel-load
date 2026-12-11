@@ -1,0 +1,11 @@
+,missing_values,missing_percent,dtype
+date,0,0.0,datetime64[ns]
+Lagging_Current_Reactive_Power_kVarh,0,0.0,float64
+Leading_Current_Reactive_Power_kVarh,0,0.0,float64
+CO2,0,0.0,float64
+Lagging_Current_Power_Factor,0,0.0,float64
+Leading_Current_Power_Factor,0,0.0,float64
+NSM,0,0.0,int64
+WeekStatus,0,0.0,object
+Day_of_week,0,0.0,object
+Load_Type,0,0.0,object
