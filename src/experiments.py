@@ -96,6 +96,11 @@ def go(name, data, model_params, tags, **feat):
                             val[cols], val[TARGET], tags={"stage": "candidate", **tags})
     print(f"{name:28s} run_id={run_id}")
 
+def group_final(data):
+    """Modèle retenu par le critère : GB défaut, sans CO2, NSM brut, sans lags."""
+    tags = {"stage": "final",
+            "criterion": "aucun candidat > +0.01 val (16 Runs); GB simple; sans CO2 (D2)"}
+    go("final_gb_no_co2", data, gb(), tags, use_co2=False)
 
 def group_hp(data):
     t = {"group": "hp"}
@@ -130,7 +135,8 @@ def group_round2(data):
 
 
 GROUPS = {"hp": group_hp, "co2": group_co2, "nsm": group_nsm,
-          "cw": group_cw, "lags": group_lags, "round2": group_round2}
+          "cw": group_cw, "lags": group_lags, "round2": group_round2,
+          "final": group_final}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -143,8 +149,9 @@ if __name__ == "__main__":
     data = (train, val)
 
     if args.group == "all":
-        selected = [f for k, f in GROUPS.items() if k != "round2"]
+        selected = [f for k, f in GROUPS.items() if k not in ("round2", "final")]
     else:
         selected = [GROUPS[args.group]]
+
     for fn in selected:
         fn(data)
