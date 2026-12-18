@@ -1,0 +1,12 @@
+{
+    "model": "champion_test",
+    "accuracy": 0.745291095890411,
+    "balanced_accuracy": 0.6562633463899159,
+    "precision_macro": 0.6553195980562637,
+    "recall_macro": 0.6562633463899159,
+    "f1_macro": 0.6555777439129383,
+    "precision_weighted": 0.7524174645725147,
+    "recall_weighted": 0.745291095890411,
+    "f1_weighted": 0.7486220023763975,
+    "confusion_matrix_figure": "reports\\figures\\champion_test_confusion_matrix.png"
+}
