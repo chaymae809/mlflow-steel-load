@@ -1,169 +1,116 @@
-# Steel Industry Energy Consumption — Projet MLOps
+# Prédiction du type de charge énergétique d'une aciérie (MLflow)
 
-## 1. Présentation
+Projet du module « Statistiques et Machine Learning pour la Data », EST Tétouan, IDBI, S5, 2026/2027.
+Thème : suivi des expériences et gestion du cycle de vie des modèles avec MLflow.
+Équipe : binôme A et B.
 
-Ce projet porte sur l'analyse de la consommation énergétique d'une industrie sidérurgique et la prédiction de la variable `Load_Type`.
+## 1. Problème
 
-Le dépôt est organisé pour séparer la préparation des données, l'analyse exploratoire, l'entraînement, l'évaluation et le suivi des expériences.
+Prédire la catégorie de charge (`Light_Load`, `Medium_Load`, `Maximum_Load`) d'une aciérie
+à partir de mesures électriques et d'informations de calendrier. Classification multiclasse.
 
-## 2. État d'avancement
+## 2. Données
 
-### Réalisé
+- Steel Industry Energy Consumption, UCI Machine Learning Repository (id 851).
+- Licence CC BY 4.0. DOI : https://doi.org/10.24432/C52G8C
+- 35 040 lignes (une mesure toutes les 15 min, année 2018), usine DAEWOO Steel.
+- Citation : V E, S., Shin, C., & Cho, Y. (2021). Steel Industry Energy Consumption [Dataset].
+  UCI Machine Learning Repository. https://doi.org/10.24432/C52G8C
+- `Usage_kWh` est supprimée : `Load_Type` en est dérivée, la garder rendrait la tâche triviale (fuite de données).
 
-- Création du projet Python dans VS Code et de l'environnement virtuel `venv`.
-- Installation des bibliothèques nécessaires au travail avec les données et au Machine Learning.
-- Création de `src/config.py` pour centraliser les chemins, la graine aléatoire et les listes de variables.
-- Création de `src/data.py` pour charger le fichier brut, normaliser les noms de colonnes, convertir la date, retirer `Usage_kWh`, trier les observations et enregistrer le fichier nettoyé.
-- Génération de `data/processed/steel_clean.csv`.
-- Vérification du jeu nettoyé : 35 040 lignes, 10 colonnes, aucune valeur manquante, aucun doublon de ligne et aucun doublon de date. Les dates sont triées chronologiquement.
-- Préparation de `notebooks/01_eda.ipynb`. Les graphiques sont configurés pour être enregistrés dans `reports/figures/`.
-- Création de `src/evaluate.py` pour calculer les métriques de classification, générer la matrice de confusion et les courbes ROC lorsque les probabilités sont disponibles, puis comparer plusieurs modèles.
+## 3. Méthodologie
 
-### À faire
+**Découpage temporel 60 / 20 / 20 (aucun mélange)**
 
-- Exécuter toutes les cellules de `notebooks/01_eda.ipynb` et interpréter les résultats.
-- Vérifier les figures et tableaux générés dans `reports/`.
-- Finaliser le choix des variables après l'analyse du risque de fuite de cible lié à `Usage_kWh`.
-- Réaliser le feature engineering et définir une stratégie de séparation entraînement/test adaptée aux données temporelles.
-- Entraîner et comparer les modèles de classification.
-- Tester `src/evaluate.py` avec les prédictions des modèles.
-- Mettre en place le suivi des expériences avec MLflow.
-- Finaliser le versionnement des données avec DVC et configurer un stockage distant.
-- Finaliser les commits et les pushs Git/DVC.
-- Compléter la partie monitoring et la documentation finale.
+| Jeu | Période | Lignes | Rôle |
+|---|---|---|---|
+| train | 01/01 → 07/08 | 21 024 | apprentissage + validation croisée `TimeSeriesSplit(5)` |
+| validation | 08/08 → 19/10 | 7 008 | comparaison et choix du modèle |
+| test | 20/10 → 31/12 | 7 008 | évaluation finale, **une seule fois** |
 
-Les éléments de la liste « À faire » ne sont pas présentés comme déjà exécutés.
+Tout ce qui apprend des données (encodage, standardisation, sélection de variance, modèle)
+est dans un `Pipeline` ajusté sur le train uniquement.
 
-## 3. Structure du projet
+**Critère de choix du modèle (fixé avant les résultats)**
 
-```text
-mlflow-steel-load/
-├── data/
-│   ├── raw/
-│   │   └── Steel_industry_data.csv
-│   └── processed/
-│       └── steel_clean.csv
-├── notebooks/
-│   └── 01_eda.ipynb
-├── src/
-│   ├── __init__.py
-│   ├── config.py
-│   ├── data.py
-│   └── evaluate.py
-├── reports/
-│   ├── figures/
-│   └── screenshots/
-├── .gitignore
-├── requirements.txt
-└── README.md
-```
+1. Candidats : Runs `baseline` et `candidate`.
+2. Classement par `val_f1_macro`.
+3. Un modèle plus complexe n'est retenu que si `val_f1_macro` dépasse celui de la référence
+   de plus de 0,01 **et** si `cv_f1_macro_mean` n'est pas inférieur.
+4. Sinon, on garde le plus simple (LogReg < Arbre < RF < GB).
+5. Le jeu de test n'intervient dans aucune décision.
 
-## 4. Environnement
 
-Sous Windows PowerShell, depuis le dossier du projet :
+## 4. Expériences
 
-```powershell
+16 Runs avant le modèle final : 4 modèles de base, hyperparamètres, avec/sans CO2,
+NSM brut/cyclique, `class_weight`, variables retardées (lags), puis un second tour
+planifié de 4 Runs (HistGradientBoosting, ExtraTrees, lags longs).
+Aucun candidat ne dépasse le seuil de +0,01 : le modèle retenu est le plus simple.
+
+**Modèle retenu** : GradientBoosting (100 arbres, learning_rate 0,1, profondeur 3),
+sans CO2, NSM brut, sans lags. Enregistré sous `steel_load_type`, alias `champion`.
+
+## 5. Résultats
+
+| Source | F1 macro |
+|---|---|
+| Validation croisée (train) |  0.814 |
+| Validation | 0.949 |
+| **Test (une seule fois)** | **0,656** |
+
+Accuracy test : 0,745. F1 par classe : Light 0,961, Medium 0,556, Maximum 0,450.
+La confusion se concentre entre `Medium_Load` et `Maximum_Load`.
+Les écarts entre périodes (CV, validation, test) sont eux-mêmes un résultat :
+la performance n'est pas stable dans le temps.
+Hypothèses non testées : changement de relation variables/classe en fin d'année,
+absence de `Usage_kWh`.
+
+## 6. Installation et exécution
+
+Version de Python : 3.11.18. Versions exactes dans `requirements.txt`
+(mlflow  3.18.1, scikit-learn  1.7.2) : un modèle sauvegardé avec `cloudpickle`
+ne se recharge de façon fiable qu'avec les mêmes versions.
+
+```bat
+git clone -b feature/b-models-clean https://github.com/chaymae809/mlflow-steel-load.git
+cd mlflow-steel-load
 python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install pandas numpy matplotlib seaborn scikit-learn jupyter ipykernel
-```
-
-Si le projet utilise déjà un `requirements.txt`, les dépendances peuvent être installées avec :
-
-```powershell
+venv\Scripts\activate
 pip install -r requirements.txt
+dvc pull
+dvc repro
 ```
 
-## 5. Préparation des données
-
-Le fichier brut doit être placé ici :
-
-```text
-data/raw/Steel_industry_data.csv
+```bat
+python src/split.py                          :: vérifier le découpage
+python src/train.py                          :: 4 modèles de base
+python src/experiments.py                    :: expériences supplémentaires
+python src/experiments.py --group round2     :: second tour
+python src/experiments.py --group final      :: modèle retenu
+python src/register.py                       :: Model Registry + alias champion
+python src/predict.py                        :: test final (à lancer UNE seule fois)
+mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
-Lancer le script depuis la racine du projet :
+Interface : http://localhost:5000
 
-```powershell
-python src/data.py
+## 7. Suivi en ligne (optionnel)
+
+Suivi DagsHub : https://dagshub.com/chaymae2006.ex/mlflow-steel-load
+Il se fait avec `dagshub.init(...)` (authentification dans le navigateur). Aucun token
+n'est écrit dans le code ni dans Git. La démonstration se fait en local.
+
+## 8. Structure
+
+```
+src/  config.py data.py evaluate.py (A) | split.py pipeline.py metrics_cv.py
+      train.py experiments.py register.py predict.py (B)
+reports/  figures/ screenshots/
 ```
 
-Le fichier nettoyé est enregistré ici :
+## 9. Limites et perspectives
 
-```text
-data/processed/steel_clean.csv
-```
-
-Le script vérifie notamment les valeurs manquantes, les doublons et la distribution de `Load_Type`.
-
-## 6. Analyse exploratoire
-
-Ouvrir `notebooks/01_eda.ipynb` dans VS Code et sélectionner le kernel Python associé à `venv`.
-
-Exécuter toutes les cellules. Les graphiques sont enregistrés automatiquement dans :
-
-```text
-reports/figures/
-```
-
-Les tableaux de synthèse sont enregistrés dans `reports/`. Le dossier `reports/screenshots/` est réservé aux captures d'écran destinées au rapport ou à la présentation.
-
-## 7. Évaluation des modèles
-
-Après l'entraînement d'un modèle, `src/evaluate.py` peut être utilisé ainsi :
-
-```python
-from src.evaluate import evaluate_model
-
-y_pred = model.predict(X_test)
-y_proba = model.predict_proba(X_test)
-
-results = evaluate_model(
-    y_true=y_test,
-    y_pred=y_pred,
-    model_name="RandomForest",
-    output_dir="reports",
-    y_proba=y_proba,
-    class_labels=model.classes_,
-)
-```
-
-Les probabilités doivent suivre le même ordre de classes que `class_labels`. Elles sont nécessaires pour les métriques ROC-AUC et les courbes ROC.
-
-Pour comparer plusieurs modèles :
-
-```python
-from src.evaluate import save_comparison
-
-comparison = save_comparison(
-    [results_model_1, results_model_2],
-    output_dir="reports",
-)
-```
-
-Les métriques, rapports et figures sont enregistrés dans `reports/` et `reports/figures/`.
-
-## 8. Versionnement
-
-Git sert au versionnement du code et de la documentation. DVC sera utilisé pour suivre les jeux de données et leurs versions. La configuration d'un stockage distant DVC et les opérations `dvc push` restent à effectuer si elles ne sont pas déjà configurées.
-
-Commandes indicatives, après installation et initialisation de DVC :
-
-```powershell
-dvc init
-dvc add data/raw/Steel_industry_data.csv
-dvc add data/processed/steel_clean.csv
-```
-
-Après configuration d'un remote DVC :
-
-```powershell
-dvc push
-```
-
-Les fichiers de données ne doivent pas être ajoutés directement à Git lorsque DVC en assure le suivi ; Git versionne alors les fichiers `.dvc` et les métadonnées correspondantes.
-
-## 9. Remarque sur les résultats
-
-Les conclusions de l'EDA, les performances des modèles et les résultats du monitoring seront ajoutés après exécution et validation des étapes correspondantes. Aucune performance de modèle n'est annoncée à ce stade.
+- Variables résumant le niveau de consommation passée sans `Usage_kWh` courant.
+- Réentraînement périodique, données d'une autre année.
+- Le test reflète une seule période de 73 jours.
