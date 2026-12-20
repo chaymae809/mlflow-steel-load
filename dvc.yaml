@@ -1,0 +1,8 @@
+stages:
+  prepare:
+    cmd: python src/data.py
+    deps:
+      - src/data.py
+      - data/raw/Steel_industry_data.csv
+    outs:
+      - data/processed/steel_clean.csv

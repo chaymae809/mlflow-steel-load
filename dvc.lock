@@ -1,0 +1,18 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/data.py
+    deps:
+    - path: data/raw/Steel_industry_data.csv
+      hash: md5
+      md5: 072ea7cbc0730bee86b02b856f875fcb
+      size: 2731389
+    - path: src/data.py
+      hash: md5
+      md5: f153c52d656a71844e29904f4bc18b6b
+      size: 2107
+    outs:
+    - path: data/processed/steel_clean.csv
+      hash: md5
+      md5: e33a3d193f3e6f8ddd239a7723fcb218
+      size: 2819885
